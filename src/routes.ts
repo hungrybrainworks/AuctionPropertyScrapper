@@ -62,6 +62,44 @@ function parseIndianDate(raw: string): { date: string | null; dateTime: string |
     return { date, dateTime, epoch };
 }
 
+const ELECTRONIC_CITY_AREAS = [
+    'electronic city',
+    'electronic city phase 1',
+    'electronic city phase 2',
+    'doddathoguru',
+    'neeladri nagar',
+    'hosa road',
+    'singasandra',
+    'bommasandra',
+    'hebbagodi',
+    'huskur',
+    'chandapura',
+    'attibele',
+];
+
+function isNearElectronicCity(city: string, propertyDetails: string): boolean {
+    const locationText = cleanText(`${city} ${propertyDetails}`).toLowerCase();
+    return ELECTRONIC_CITY_AREAS.some((area) => locationText.includes(area));
+}
+
+function getDaysUntilAuction(auctionDate: string | null): number | null {
+    if (!auctionDate) return null;
+
+    // Use India-local calendar dates so the 30-day flag is not affected by UTC boundaries.
+    const indiaToday = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+
+    const todayUtc = Date.parse(`${indiaToday}T00:00:00Z`);
+    const auctionUtc = Date.parse(`${auctionDate}T00:00:00Z`);
+    if (!Number.isFinite(todayUtc) || !Number.isFinite(auctionUtc)) return null;
+
+    return Math.round((auctionUtc - todayUtc) / 86_400_000);
+}
+
 function parseRupees(raw: string): number | null {
     const digits = raw.replace(/[^0-9.]/g, '');
     if (!digits) return null;
@@ -224,11 +262,14 @@ router.addHandler('AUCTION', async (context) => {
     }
 
     const sourcePage = typeof request.userData.sourcePage === 'string' ? request.userData.sourcePage : request.url;
+    const daysUntilAuction = getDaysUntilAuction(auctionStart.date);
+    const nearElectronicCity = isNearElectronicCity(city, propertyDetails);
+
     const row = {
         listingId,
         institution: institution || null,
         propertyDetails: propertyDetails || null,
-        city: city || null,
+        city: city || null,\n        nearElectronicCity,\n        auctionWithin30Days: daysUntilAuction !== null && daysUntilAuction >= 0 && daysUntilAuction <= 30,\n        auctionDaysRemaining: daysUntilAuction,
         reservePriceInr: parseRupees(reservePriceText),
         reservePriceText: reservePriceText || null,
         auctionDate: auctionStart.date,
