@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@crawlee/cheerio": "^3.14.0",
-    "apify": "^3.4.0"
+    "apify": "^3.4.0",
+    "crawlee": "^3.14.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
