@@ -165,9 +165,8 @@ router.addHandler('START', async (context) => {
     const { request, log } = context;
     log.info(`Inspecting start page: ${request.url}`);
 
-    await enqueueBySelector(context, 'a[href*="/auction/"]', 'AUCTION', request.url);
-
-    // The homepage's "All cities" link opens /city/, which lists every city.
+    // Discover the city directory only. Do not enqueue homepage auction links,
+    // because those can point to listings from every city.
     await enqueueBySelector(
         context,
         'a[href="/city/"], a[href^="/city/"]',
@@ -181,12 +180,15 @@ router.addHandler('CITY_INDEX', async (context) => {
     const { request, log } = context;
     log.info(`Discovering city pages: ${request.url}`);
 
+    // BankAuctions.in exposes separate /city/bangalore/ and
+    // /city/bengaluru/ directories. Include both spellings, and no other city.
+    const bangaloreCityPaths = new Set(['/city/bangalore/', '/city/bengaluru/']);
     await enqueueBySelector(
         context,
         'a[href*="/city/"]',
         'LIST',
         request.url,
-        (url) => /^\/city\/[^/]+\/$/.test(url.pathname),
+        (url) => bangaloreCityPaths.has(url.pathname),
     );
 });
 
