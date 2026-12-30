@@ -15,7 +15,7 @@ export function setMaxListings(value: number): void {
 }
 
 function cleanText(value: string): string {
-    return value.replace(/\\s+/g, ' ').replace(/\\u00a0/g, ' ').trim();
+    return value.replace(/\s+/g, ' ').replace(/\u00a0/g, ' ').trim();
 }
 
 function isAllowedUrl(rawUrl: string, baseUrl: string): boolean {
@@ -28,7 +28,7 @@ function isAllowedUrl(rawUrl: string, baseUrl: string): boolean {
 }
 
 function parseIndianDate(raw: string): { date: string | null; dateTime: string | null; epoch: number | null } {
-    const match = raw.match(/(\\d{1,2})[-/](\\d{1,2})[-/](\\d{4})(?:\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm)?)?/i);
+    const match = raw.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?/i);
     if (!match) return { date: null, dateTime: null, epoch: null };
 
     const day = Number(match[1]);
@@ -142,7 +142,7 @@ router.addHandler('CITY_INDEX', async (context) => {
         'a[href*="/city/"]',
         'LIST',
         request.url,
-        (url) => /^\\/city\\/[^/]+\\/$/.test(url.pathname),
+        (url) => /^\/city\/[^/]+\/$/.test(url.pathname),
     });
 });
 
@@ -174,7 +174,7 @@ router.addHandler('AUCTION', async (context) => {
     const values = getLabelValues($);
     const pageText = cleanText($('body').text());
     const title = cleanText($('h1').first().text());
-    const listingId = findValue(values, 'listing id') || pageText.match(/Listing ID\\s*:?\\s*(\\d+)/i)?.[1] || '';
+    const listingId = findValue(values, 'listing id') || pageText.match(/Listing ID\s*:?\s*(\d+)/i)?.[1] || '';
 
     if (!listingId) {
         log.warning(`Could not identify a listing ID; skipping ${request.url}`);
