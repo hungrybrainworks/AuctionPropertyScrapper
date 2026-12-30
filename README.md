@@ -20,9 +20,8 @@ The Actor deduplicates by listing ID and skips auctions whose end date is alread
 ## Crawl scope
 
 1. Starts from the homepage by default.
-2. Opens the city directory at `/city/`.
-3. Selects only `/city/bangalore/` and `/city/bengaluru/` (both spellings used by the site).
-4. Visits those two city listing pages and follows their auction links and common pagination links.
+2. Seeds the two known city listing URLs directly: `/city/bangalore/` and `/city/bengaluru/`. This avoids relying on a homepage city-directory link that may not appear in the server-rendered HTML.
+3. Visits those two city listing pages and follows their auction links and common pagination links.
 5. Visits auction detail pages discovered from those Bengaluru/Bangalore listings and extracts labeled fields.
 6. Does not enqueue homepage auction links, because those can lead to listings from any city.
 7. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
@@ -42,8 +41,7 @@ flowchart TD
     E --> F["Request queue + concurrency/rate/retry controls"]
 
     F --> G["START: homepage"]
-    G --> I["/city/ directory"]
-    I --> J["CITY_INDEX: select Bangalore + Bengaluru"]
+    G --> J["Seed Bangalore + Bengaluru city URLs"]
     J --> K["LIST: Bangalore/Bengaluru listing pages"]
     K --> L["Pagination links"]
     K --> M["Auction detail links"]
@@ -73,9 +71,8 @@ flowchart TD
 ### How one listing travels through the system
 
 1. The Actor starts from the configured URL (normally the homepage).
-2. The `START` handler queues only the city directory, not homepage auction links.
-3. The `CITY_INDEX` handler selects the two city slugs `/city/bangalore/` and `/city/bengaluru/`.
-4. Each `LIST` handler queues auction detail pages and pagination pages from those two city directories. Other city pages are not enqueued.
+2. The `START` handler directly queues `/city/bangalore/` and `/city/bengaluru/`, rather than depending on homepage links.
+3. Each `LIST` handler queues auction detail pages and pagination pages from those two city directories. Other city pages are not enqueued.
 5. The `AUCTION` handler extracts labeled fields, parses Indian date formats and reserve prices, and checks whether the auction has expired.
 6. A listing ID is used as the in-memory deduplication key. Valid records get the Electronic City proximity and next-30-days flags, then are written to the Apify Dataset.
 
