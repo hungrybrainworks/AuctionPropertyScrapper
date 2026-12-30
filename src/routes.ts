@@ -143,7 +143,7 @@ router.addHandler('CITY_INDEX', async (context) => {
         'LIST',
         request.url,
         (url) => /^\/city\/[^/]+\/$/.test(url.pathname),
-    });
+        );
 });
 
 router.addHandler('LIST', async (context) => {
