@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     });
 
     await crawler.run(startUrls.map((url) => ({ url, label: 'START' })));
-    Actor.log.info('Crawl finished.');
+    log.info('Crawl finished.');
     await Actor.exit();
 }
 
