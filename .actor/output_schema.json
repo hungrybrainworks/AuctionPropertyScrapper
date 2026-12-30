@@ -1,5 +1,5 @@
 {
-  "$schema": "https://apify.com/schemas/v1/output.schema.json",
+  "$schema": "https://apify.com/schemas/v1/output.ide.json",
   "actorOutputSchemaVersion": 1,
   "title": "Bank auction scraper output",
   "properties": {
