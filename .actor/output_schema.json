@@ -1,12 +1,12 @@
 {
-    "$schema": "https://apify.com/schemas/v1/output.ide.json",
-    "actorOutputSchemaVersion": 1,
-    "title": "Output schema",
-    "properties": {
-        "results": {
-            "type": "string",
-            "title": "Results",
-            "template": "{{links.apiDefaultDatasetUrl}}/items"
-        }
+  "$schema": "https://apify.com/schemas/v1/output.schema.json",
+  "actorOutputSchemaVersion": 1,
+  "title": "Bank auction scraper output",
+  "properties": {
+    "dataset": {
+      "type": "string",
+      "title": "Auction dataset",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
     }
+  }
 }
