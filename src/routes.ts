@@ -163,17 +163,18 @@ async function enqueueBySelector(
 
 router.addHandler('START', async (context) => {
     const { request, log } = context;
-    log.info(`Inspecting start page: ${request.url}`);
+    log.info(`Starting Bangalore-only discovery from: ${request.url}`);
 
-    // Discover the city directory only. Do not enqueue homepage auction links,
-    // because those can point to listings from every city.
-    await enqueueBySelector(
-        context,
-        'a[href="/city/"], a[href^="/city/"]',
-        'CITY_INDEX',
-        request.url,
-        (url) => url.pathname === '/city/',
-    );
+    // The homepage's city-directory link is not reliably present in the
+    // server-rendered HTML. Seed the two known city pages explicitly so the
+    // crawl does not depend on a homepage CSS selector.
+    await context.enqueueLinks({
+        urls: [
+            'https://bankauctions.in/city/bangalore/',
+            'https://bankauctions.in/city/bengaluru/',
+        ],
+        label: 'LIST',
+    });
 });
 
 router.addHandler('CITY_INDEX', async (context) => {
