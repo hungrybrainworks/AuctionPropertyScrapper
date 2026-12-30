@@ -1,5 +1,5 @@
-import { Actor, Event } from 'apify';
-import { CheerioCrawler } from '@crawlee/cheerio';
+import { Actor } from 'apify';
+import { CheerioCrawler, log } from 'crawlee';
 import { router, setMaxListings } from './routes.js';
 
 interface StartUrlInput {
@@ -40,7 +40,7 @@ async function main(): Promise<void> {
 
     setMaxListings(maxListings);
 
-    Actor.log.info('Starting BankAuctions.in crawler', {
+    log.info('Starting BankAuctions.in crawler', {
         startUrls,
         maxListings: maxListings || 'unlimited',
         maxRequestsPerCrawl: maxRequestsPerCrawl || 'unlimited',
@@ -55,8 +55,8 @@ async function main(): Promise<void> {
         ...(maxRequestsPerCrawl > 0 ? { maxRequestsPerCrawl } : {}),
     });
 
-    Actor.on(Event.ABORTING, async () => {
-        Actor.log.warning('Abort requested; stopping the crawler.');
+    Actor.on('aborting', async () => {
+        log.warning('Abort requested; stopping the crawler.');
         await crawler.teardown();
     });
 
@@ -66,6 +66,6 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (error: unknown) => {
-    Actor.log.exception(error as Error, 'Actor failed');
+    log.exception(error as Error, 'Actor failed');
     await Actor.fail(error instanceof Error ? error.message : String(error));
 });
