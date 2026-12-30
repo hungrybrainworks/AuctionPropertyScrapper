@@ -17,7 +17,17 @@ function normalizeStartUrls(input: ActorInput['startUrls']): string[] {
         .map((item) => (typeof item === 'string' ? item : item.url))
         .filter((url): url is string => typeof url === 'string' && url.length > 0);
 
-    return values.length > 0 ? values : ['https://bankauctions.in/'];
+    const allowed = values.filter((url) => {
+        try {
+            const parsed = new URL(url);
+            return ['bankauctions.in', 'www.bankauctions.in'].includes(parsed.hostname)
+                && (parsed.protocol === 'https:' || parsed.protocol === 'http:');
+        } catch {
+            return false;
+        }
+    });
+
+    return allowed.length > 0 ? allowed : ['https://bankauctions.in/'];
 }
 
 async function main(): Promise<void> {
