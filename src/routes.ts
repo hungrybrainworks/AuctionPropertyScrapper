@@ -199,16 +199,22 @@ router.addHandler('AUCTION', async (context) => {
 
     // City pages can contain historical rows. Keep only auctions whose end date has not passed.
     // If an end date is absent, use the start date as a fallback. Unknown dates remain visible.
-    if (auctionEnd.epoch !== null && auctionEnd.epoch < Date.now()) {
+    const auctionEndEpoch = auctionEnd.epoch === null
+        ? null
+        : auctionEnd.dateTime
+            ? auctionEnd.epoch
+            : Date.parse(`${auctionEnd.date}T23:59:59+05:30`);
+    const fallbackEndOfAuctionDay = auctionStart.date
+        ? Date.parse(`${auctionStart.date}T23:59:59+05:30`)
+        : null;
+
+    if (auctionEndEpoch !== null && auctionEndEpoch < Date.now()) {
         log.debug(`Skipping expired auction ${listingId}.`);
         return;
     }
-    if (auctionEnd.epoch === null && auctionStart.epoch !== null) {
-        const endOfAuctionDay = auctionStart.epoch + 24 * 60 * 60 * 1000;
-        if (endOfAuctionDay < Date.now()) {
-            log.debug(`Skipping past auction ${listingId}.`);
-            return;
-        }
+    if (auctionEndEpoch === null && fallbackEndOfAuctionDay !== null && fallbackEndOfAuctionDay < Date.now()) {
+        log.debug(`Skipping past auction ${listingId}.`);
+        return;
     }
 
     const sourcePage = typeof request.userData.sourcePage === 'string' ? request.userData.sourcePage : request.url;
