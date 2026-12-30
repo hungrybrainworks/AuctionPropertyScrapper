@@ -28,6 +28,66 @@ The Actor deduplicates by listing ID and skips auctions whose end date is alread
 
 The Actor intentionally does not crawl bank directory pages in this first version.
 
+## Architecture
+
+The Actor is a small, single-process crawling pipeline. Apify provides the Actor lifecycle and dataset; Crawlee manages the request queue, retries, rate limits, and HTML fetching; the Cheerio router decides what each page means and extracts auction records.
+
+```mermaid
+flowchart TD
+    A["Apify Actor starts"] --> B["Read Actor input"]
+    B --> C["Normalize start URLs and crawl limits"]
+    C --> D["Read HTTP(S)_PROXY environment variables"]
+    D --> E["Create CheerioCrawler"]
+    E --> F["Request queue + concurrency/rate/retry controls"]
+
+    F --> G["START: homepage"]
+    G --> H["Homepage auction links"]
+    G --> I["/city/ directory"]
+    I --> J["CITY_INDEX: city pages"]
+    J --> K["LIST: city listing pages"]
+    K --> L["Pagination links"]
+    K --> M["Auction detail links"]
+    L --> K
+    H --> N["AUCTION: detail page"]
+    M --> N
+
+    N --> O["Parse labels, dates, price, location"]
+    O --> P{"Listing ID present and not duplicate?"}
+    P -- No --> Q["Skip record"]
+    P -- Yes --> R{"Auction still current?"}
+    R -- No --> Q
+    R -- Yes --> S["Add derived flags"]
+    S --> T["Apify Dataset: one row per listing"]
+```
+
+### Component responsibilities
+
+| Component | Responsibility |
+|---|---|
+| `src/main.ts` | Initializes the Apify Actor, reads input, configures the optional proxy and creates/runs the crawler. |
+| `src/routes.ts` | Contains the page handlers, link discovery, parsing, live-auction checks, deduplication and dataset writes. |
+| `CheerioCrawler` | Fetches HTML pages and manages the crawl queue, concurrency, request rate and retries. |
+| `Cheerio` | Reads server-rendered HTML using CSS selectors; it does not run browser JavaScript. |
+| `Apify Dataset` | Stores the normalized output rows for export or later integrations. |
+
+### How one listing travels through the system
+
+1. The Actor starts from the configured URL (normally the homepage).
+2. The `START` handler queues auction detail links and the city directory.
+3. The `CITY_INDEX` handler discovers individual city pages.
+4. Each `LIST` handler queues auction detail pages and pagination pages. Pagination pages are handled by the same `LIST` handler.
+5. The `AUCTION` handler extracts labeled fields, parses Indian date formats and reserve prices, and checks whether the auction has expired.
+6. A listing ID is used as the in-memory deduplication key. Valid records get the Electronic City proximity and next-30-days flags, then are written to the Apify Dataset.
+
+### Important boundaries and current limitations
+
+- The local proxy is optional and is read from `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` or `http_proxy`. A local `127.0.0.1` proxy only works on the machine where it runs; an Apify cloud Actor needs a cloud-reachable proxy configuration.
+- The current discovery path is homepage → city directory → city pages → auction detail pages. Bank directory pages are not crawled yet.
+- Deduplication uses an in-memory set, so it applies within one Actor run; it is not a persistent cross-run database.
+- The proximity and 30-day fields are classification flags, not crawl filters. The crawler is intended to retain listings from all locations and property types.
+- The current live check uses the auction end date where available, otherwise the auction start date. Missing/unparseable dates are retained but marked as not fully verified.
+- This is a Cheerio-based HTTP crawler, not a full browser. Pages whose listing links or data are only created by client-side JavaScript may require another discovery strategy.
+
 ## Input
 
 | Field | Default | Description |
