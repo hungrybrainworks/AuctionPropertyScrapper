@@ -20,13 +20,14 @@ The Actor deduplicates by listing ID and skips auctions whose end date is alread
 ## Crawl scope
 
 1. Starts from the homepage by default.
-2. Collects homepage auction detail links.
-3. Discovers the complete city directory at `/city/`.
-4. Visits each city page and follows auction links and common pagination links.
-5. Visits auction detail pages and extracts labeled fields.
-6. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
+2. Opens the city directory at `/city/`.
+3. Selects only `/city/bangalore/` and `/city/bengaluru/` (both spellings used by the site).
+4. Visits those two city listing pages and follows their auction links and common pagination links.
+5. Visits auction detail pages discovered from those Bengaluru/Bangalore listings and extracts labeled fields.
+6. Does not enqueue homepage auction links, because those can lead to listings from any city.
+7. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
 
-The Actor intentionally does not crawl bank directory pages in this first version.
+The Actor intentionally does not crawl other city directories or bank directory pages.
 
 ## Architecture
 
@@ -41,10 +42,9 @@ flowchart TD
     E --> F["Request queue + concurrency/rate/retry controls"]
 
     F --> G["START: homepage"]
-    G --> H["Homepage auction links"]
     G --> I["/city/ directory"]
-    I --> J["CITY_INDEX: city pages"]
-    J --> K["LIST: city listing pages"]
+    I --> J["CITY_INDEX: select Bangalore + Bengaluru"]
+    J --> K["LIST: Bangalore/Bengaluru listing pages"]
     K --> L["Pagination links"]
     K --> M["Auction detail links"]
     L --> K
@@ -73,18 +73,18 @@ flowchart TD
 ### How one listing travels through the system
 
 1. The Actor starts from the configured URL (normally the homepage).
-2. The `START` handler queues auction detail links and the city directory.
-3. The `CITY_INDEX` handler discovers individual city pages.
-4. Each `LIST` handler queues auction detail pages and pagination pages. Pagination pages are handled by the same `LIST` handler.
+2. The `START` handler queues only the city directory, not homepage auction links.
+3. The `CITY_INDEX` handler selects the two city slugs `/city/bangalore/` and `/city/bengaluru/`.
+4. Each `LIST` handler queues auction detail pages and pagination pages from those two city directories. Other city pages are not enqueued.
 5. The `AUCTION` handler extracts labeled fields, parses Indian date formats and reserve prices, and checks whether the auction has expired.
 6. A listing ID is used as the in-memory deduplication key. Valid records get the Electronic City proximity and next-30-days flags, then are written to the Apify Dataset.
 
 ### Important boundaries and current limitations
 
 - The local proxy is optional and is read from `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` or `http_proxy`. A local `127.0.0.1` proxy only works on the machine where it runs; an Apify cloud Actor needs a cloud-reachable proxy configuration.
-- The current discovery path is homepage → city directory → city pages → auction detail pages. Bank directory pages are not crawled yet.
+- The current discovery path is homepage → city directory → Bangalore/Bengaluru city pages → auction detail pages. Other city directories and bank directory pages are not crawled.
 - Deduplication uses an in-memory set, so it applies within one Actor run; it is not a persistent cross-run database.
-- The proximity and 30-day fields are classification flags, not crawl filters. The crawler is intended to retain listings from all locations and property types.
+- The Electronic City proximity and 30-day fields are classification flags, not crawl filters. The crawl scope itself is limited to the site's Bangalore/Bengaluru city directories, and it retains all property types found there.
 - The current live check uses the auction end date where available, otherwise the auction start date. Missing/unparseable dates are retained but marked as not fully verified.
 - This is a Cheerio-based HTTP crawler, not a full browser. Pages whose listing links or data are only created by client-side JavaScript may require another discovery strategy.
 
@@ -98,7 +98,7 @@ flowchart TD
 
 ## Test run
 
-Use this small test input first:
+Use this small test input first. The Actor will now discover only listings linked from the Bangalore and Bengaluru city pages:
 
 ```json
 {
@@ -122,7 +122,7 @@ After validating the test dataset, use:
 }
 ```
 
-A full crawl can visit many city pages and auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
+A full crawl can visit the Bangalore and Bengaluru listing pages and their auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
 
 ## Development
 
