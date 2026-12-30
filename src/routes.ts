@@ -16,7 +16,12 @@ export function setMaxListings(value: number): void {
 }
 
 function cleanText(value: string): string {
-    return value.replace(/\s+/g, ' ').replace(/\u00a0/g, ' ').trim();
+    return value
+        // Repair the common UTF-8-as-Windows-1252 mojibake sequence for the rupee sign.
+        .replace(/\u00e2\u201a\u00b9/g, '\u20b9')
+        .replace(/\s+/g, ' ')
+        .replace(/\u00a0/g, ' ')
+        .trim();
 }
 
 function isAllowedUrl(rawUrl: string, baseUrl: string): boolean {
@@ -144,7 +149,7 @@ router.addHandler('CITY_INDEX', async (context) => {
         'LIST',
         request.url,
         (url) => /^\/city\/[^/]+\/$/.test(url.pathname),
-        );
+    );
 });
 
 router.addHandler('LIST', async (context) => {
