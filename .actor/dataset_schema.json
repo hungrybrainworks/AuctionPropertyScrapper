@@ -16,7 +16,8 @@
     "listingUrl": { "title": "Listing URL", "type": "string" },
     "sourcePage": { "title": "Source page", "type": "string" },
     "scrapedAt": { "title": "Scraped at", "type": "string" },
-    "isLive": { "title": "Live auction", "type": "boolean" }
+    "isLive": { "title": "Live auction", "type": "boolean" },
+    "liveStatusVerified": { "title": "Live status verified from auction dates", "type": "boolean" }
   },
   "views": {
     "overview": {
