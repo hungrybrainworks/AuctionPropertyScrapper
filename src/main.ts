@@ -1,5 +1,5 @@
 import { Actor } from 'apify';
-import { CheerioCrawler, log } from 'crawlee';
+import { CheerioCrawler, log, ProxyConfiguration } from 'crawlee';
 import { router, setMaxListings } from './routes.js';
 
 interface StartUrlInput {
@@ -30,6 +30,15 @@ function normalizeStartUrls(input: ActorInput['startUrls']): string[] {
     return allowed.length > 0 ? allowed : ['https://bankauctions.in/'];
 }
 
+function getProxyUrl(): string | undefined {
+    // Supports the lowercase environment variables commonly configured by PX
+    // as well as the uppercase variants used by other environments.
+    return process.env.HTTPS_PROXY
+        ?? process.env.https_proxy
+        ?? process.env.HTTP_PROXY
+        ?? process.env.http_proxy;
+}
+
 async function main(): Promise<void> {
     await Actor.init();
 
@@ -40,14 +49,21 @@ async function main(): Promise<void> {
 
     setMaxListings(maxListings);
 
+    const proxyUrl = getProxyUrl();
+    const proxyConfiguration = proxyUrl
+        ? new ProxyConfiguration({ proxyUrls: [proxyUrl] })
+        : undefined;
+
     log.info('Starting BankAuctions.in crawler', {
         startUrls,
         maxListings: maxListings || 'unlimited',
         maxRequestsPerCrawl: maxRequestsPerCrawl || 'unlimited',
+        proxyEnabled: Boolean(proxyConfiguration),
     });
 
     const crawler = new CheerioCrawler({
         requestHandler: router,
+        ...(proxyConfiguration ? { proxyConfiguration } : {}),
         maxConcurrency: 1,
         maxRequestsPerMinute: 20,
         maxRequestRetries: 2,
