@@ -1,5 +1,5 @@
 {
-  "$schema": "https://apify.com/schemas/v1/actor.schema.json",
+  "$schema": "https://apify.com/schemas/v1/actor.ide.json",
   "actorSpecification": 1,
   "name": "bank-auction-scraper",
   "title": "BankAuctions.in Live Auction Scraper",
