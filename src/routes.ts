@@ -123,12 +123,13 @@ router.addHandler('START', async (context) => {
 
     await enqueueBySelector(context, 'a[href*="/auction/"]', 'AUCTION', request.url);
 
+    // The homepage's "All cities" link opens /city/, which lists every city.
     await enqueueBySelector(
         context,
-        'a[href*="/city/"]',
+        'a[href="/city/"], a[href^="/city/"]',
         'CITY_INDEX',
         request.url,
-        (url) => url.pathname === '/city/' || /^\\/city\\/[^/]+\\/$/.test(url.pathname),
+        (url) => url.pathname === '/city/',
     );
 });
 
@@ -142,7 +143,7 @@ router.addHandler('CITY_INDEX', async (context) => {
         'LIST',
         request.url,
         (url) => /^\\/city\\/[^/]+\\/$/.test(url.pathname),
-    );
+    });
 });
 
 router.addHandler('LIST', async (context) => {
@@ -153,7 +154,7 @@ router.addHandler('LIST', async (context) => {
 
     await enqueueBySelector(context, 'a[href*="/auction/"]', 'AUCTION', request.url);
 
-    // Sites commonly expose pagination as rel=next, a .next link, or numbered page links.
+    // Support common next-page and numbered-page link patterns.
     await enqueueBySelector(
         context,
         'a[rel="next"], a.next, .pagination a[href], a[href*="page="]',
@@ -197,7 +198,7 @@ router.addHandler('AUCTION', async (context) => {
     const applicationLastDate = parseIndianDate(applicationLastDateRaw);
 
     // City pages can contain historical rows. Keep only auctions whose end date has not passed.
-    // If the page does not expose an end date, retain it and make the missing date visible.
+    // If an end date is absent, use the start date as a fallback. Unknown dates remain visible.
     if (auctionEnd.epoch !== null && auctionEnd.epoch < Date.now()) {
         log.debug(`Skipping expired auction ${listingId}.`);
         return;
@@ -227,6 +228,7 @@ router.addHandler('AUCTION', async (context) => {
         sourcePage,
         scrapedAt: new Date().toISOString(),
         isLive: true,
+        liveStatusVerified: auctionEnd.epoch !== null || auctionStart.epoch !== null,
     };
 
     seenListingIds.add(listingId);
