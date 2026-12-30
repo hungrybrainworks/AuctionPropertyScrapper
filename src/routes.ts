@@ -1,5 +1,6 @@
 import { Actor } from 'apify';
 import { createCheerioRouter } from '@crawlee/cheerio';
+import { log } from 'crawlee';
 import type { CheerioCrawlingContext } from '@crawlee/cheerio';
 
 const ALLOWED_HOSTS = new Set(['bankauctions.in', 'www.bankauctions.in']);
