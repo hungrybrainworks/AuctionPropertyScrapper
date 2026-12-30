@@ -1,5 +1,5 @@
 {
-  "$schema": "https://apify.com/schemas/v1/input.schema.json",
+  "$schema": "https://apify.com/schemas/v1/input.ide.json",
   "title": "BankAuctions.in scraper input",
   "type": "object",
   "schemaVersion": 1,
