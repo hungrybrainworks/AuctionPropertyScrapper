@@ -1,20 +1,34 @@
 {
-    "$schema": "https://apify.com/schemas/v1/input.ide.json",
-    "title": "Python Crawlee BeautifulSoup Scraper",
-    "type": "object",
-    "schemaVersion": 1,
-    "properties": {
-        "start_urls": {
-            "title": "Start URLs",
-            "type": "array",
-            "description": "URLs to start with",
-            "prefill": [
-                {
-                    "url": "https://apify.com"
-                }
-            ],
-            "editor": "requestListSources"
-        }
+  "$schema": "https://apify.com/schemas/v1/input.ide.json",
+  "title": "BankAuctions.in scraper input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "startUrls": {
+      "title": "Start URLs",
+      "type": "array",
+      "description": "Starting pages. The homepage discovers the complete city index and live auction links.",
+      "editor": "requestListSources",
+      "default": [
+        { "url": "https://bankauctions.in/" }
+      ]
     },
-    "required": ["start_urls"]
+    "maxListings": {
+      "title": "Maximum listings",
+      "type": "integer",
+      "description": "Maximum unique auction rows to save. Set to 0 for no listing cap. Use 5 for a small test.",
+      "editor": "number",
+      "default": 10,
+      "minimum": 0
+    },
+    "maxRequestsPerCrawl": {
+      "title": "Maximum requests per crawl",
+      "type": "integer",
+      "description": "Safety limit for pages fetched. Set to 0 for no request cap. Use 10 for a small test.",
+      "editor": "number",
+      "default": 10,
+      "minimum": 0
+    }
+  },
+  "required": ["startUrls"]
 }
