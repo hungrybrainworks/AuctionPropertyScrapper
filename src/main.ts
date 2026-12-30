@@ -58,7 +58,6 @@ async function main(): Promise<void> {
     Actor.on(Event.ABORTING, async () => {
         Actor.log.warning('Abort requested; stopping the crawler.');
         await crawler.teardown();
-        await Actor.exit();
     });
 
     await crawler.run(startUrls.map((url) => ({ url, userData: { label: 'START' } })));
@@ -68,6 +67,5 @@ async function main(): Promise<void> {
 
 main().catch(async (error: unknown) => {
     Actor.log.exception(error as Error, 'Actor failed');
-    await Actor.exit({ exit: false });
-    process.exitCode = 1;
+    await Actor.fail(error instanceof Error ? error.message : String(error));
 });
