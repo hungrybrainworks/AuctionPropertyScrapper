@@ -60,7 +60,7 @@ async function main(): Promise<void> {
         await crawler.teardown();
     });
 
-    await crawler.run(startUrls.map((url) => ({ url, userData: { label: 'START' } })));
+    await crawler.run(startUrls.map((url) => ({ url, label: 'START' })));
     Actor.log.info('Crawl finished.');
     await Actor.exit();
 }
