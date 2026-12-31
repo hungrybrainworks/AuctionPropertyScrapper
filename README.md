@@ -20,13 +20,70 @@ The Actor deduplicates by listing ID and skips auctions whose end date is alread
 ## Crawl scope
 
 1. Starts from the homepage by default.
-2. Collects homepage auction detail links.
-3. Discovers the complete city directory at `/city/`.
-4. Visits each city page and follows auction links and common pagination links.
-5. Visits auction detail pages and extracts labeled fields.
-6. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
+2. Seeds the two known city listing URLs directly: `/city/bangalore/` and `/city/bengaluru/`. This avoids relying on a homepage city-directory link that may not appear in the server-rendered HTML.
+3. Visits those two city listing pages and follows their auction links and common pagination links.
+5. Visits auction detail pages discovered from those Bengaluru/Bangalore listings and extracts labeled fields.
+6. Does not enqueue homepage auction links, because those can lead to listings from any city.
+7. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
 
-The Actor intentionally does not crawl bank directory pages in this first version.
+The Actor intentionally does not crawl other city directories or bank directory pages.
+
+## Architecture
+
+The Actor is a small, single-process crawling pipeline. Apify provides the Actor lifecycle and dataset; Crawlee manages the request queue, retries, rate limits, and HTML fetching; the Cheerio router decides what each page means and extracts auction records.
+
+```mermaid
+flowchart TD
+    A["Apify Actor starts"] --> B["Read Actor input"]
+    B --> C["Normalize start URLs and crawl limits"]
+    C --> D["Read HTTP(S)_PROXY environment variables"]
+    D --> E["Create CheerioCrawler"]
+    E --> F["Request queue + concurrency/rate/retry controls"]
+
+    F --> G["START: homepage"]
+    G --> J["Seed Bangalore + Bengaluru city URLs"]
+    J --> K["LIST: Bangalore/Bengaluru listing pages"]
+    K --> L["Pagination links"]
+    K --> M["Auction detail links"]
+    L --> K
+    H --> N["AUCTION: detail page"]
+    M --> N
+
+    N --> O["Parse labels, dates, price, location"]
+    O --> P{"Listing ID present and not duplicate?"}
+    P -- No --> Q["Skip record"]
+    P -- Yes --> R{"Auction still current?"}
+    R -- No --> Q
+    R -- Yes --> S["Add derived flags"]
+    S --> T["Apify Dataset: one row per listing"]
+```
+
+### Component responsibilities
+
+| Component | Responsibility |
+|---|---|
+| `src/main.ts` | Initializes the Apify Actor, reads input, configures the optional proxy and creates/runs the crawler. |
+| `src/routes.ts` | Contains the page handlers, link discovery, parsing, live-auction checks, deduplication and dataset writes. |
+| `CheerioCrawler` | Fetches HTML pages and manages the crawl queue, concurrency, request rate and retries. |
+| `Cheerio` | Reads server-rendered HTML using CSS selectors; it does not run browser JavaScript. |
+| `Apify Dataset` | Stores the normalized output rows for export or later integrations. |
+
+### How one listing travels through the system
+
+1. The Actor starts from the configured URL (normally the homepage).
+2. The `START` handler directly queues `/city/bangalore/` and `/city/bengaluru/`, rather than depending on homepage links.
+3. Each `LIST` handler queues auction detail pages and pagination pages from those two city directories. Other city pages are not enqueued.
+5. The `AUCTION` handler extracts labeled fields, parses Indian date formats and reserve prices, and checks whether the auction has expired.
+6. A listing ID is used as the in-memory deduplication key. Valid records get the Electronic City proximity and next-30-days flags, then are written to the Apify Dataset.
+
+### Important boundaries and current limitations
+
+- This `apify-ready` branch does not configure or read a local HTTP(S) proxy. It lets the Apify Actor use its runtime network environment. If the target website requires a proxy from Apify's cloud environment, configure that separately using Apify-supported proxy settings; never reuse a local `127.0.0.1` proxy address in the cloud.
+- The current discovery path is homepage → city directory → Bangalore/Bengaluru city pages → auction detail pages. Other city directories and bank directory pages are not crawled.
+- Deduplication uses an in-memory set, so it applies within one Actor run; it is not a persistent cross-run database.
+- The Electronic City proximity and 30-day fields are classification flags, not crawl filters. The crawl scope itself is limited to the site's Bangalore/Bengaluru city directories, and it retains all property types found there.
+- The current live check uses the auction end date where available, otherwise the auction start date. Missing/unparseable dates are retained but marked as not fully verified.
+- This is a Cheerio-based HTTP crawler, not a full browser. Pages whose listing links or data are only created by client-side JavaScript may require another discovery strategy.
 
 ## Input
 
@@ -38,7 +95,7 @@ The Actor intentionally does not crawl bank directory pages in this first versio
 
 ## Test run
 
-Use this small test input first:
+Use this small test input first. The Actor will now discover only listings linked from the Bangalore and Bengaluru city pages:
 
 ```json
 {
@@ -62,7 +119,7 @@ After validating the test dataset, use:
 }
 ```
 
-A full crawl can visit many city pages and auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
+A full crawl can visit the Bangalore and Bengaluru listing pages and their auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
 
 ## Development
 

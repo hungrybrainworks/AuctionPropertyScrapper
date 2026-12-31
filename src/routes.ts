@@ -16,7 +16,12 @@ export function setMaxListings(value: number): void {
 }
 
 function cleanText(value: string): string {
-    return value.replace(/\s+/g, ' ').replace(/\u00a0/g, ' ').trim();
+    return value
+        // Repair the common UTF-8-as-Windows-1252 mojibake sequence for the rupee sign.
+        .replace(/\u00e2\u201a\u00b9/g, '\u20b9')
+        .replace(/\s+/g, ' ')
+        .replace(/\u00a0/g, ' ')
+        .trim();
 }
 
 function isAllowedUrl(rawUrl: string, baseUrl: string): boolean {
@@ -55,6 +60,44 @@ function parseIndianDate(raw: string): { date: string | null; dateTime: string |
     const epoch = Date.UTC(year, month - 1, day, hour - 5, minute - 30, second);
 
     return { date, dateTime, epoch };
+}
+
+const ELECTRONIC_CITY_AREAS = [
+    'electronic city',
+    'electronic city phase 1',
+    'electronic city phase 2',
+    'doddathoguru',
+    'neeladri nagar',
+    'hosa road',
+    'singasandra',
+    'bommasandra',
+    'hebbagodi',
+    'huskur',
+    'chandapura',
+    'attibele',
+];
+
+function isNearElectronicCity(city: string, propertyDetails: string): boolean {
+    const locationText = cleanText(`${city} ${propertyDetails}`).toLowerCase();
+    return ELECTRONIC_CITY_AREAS.some((area) => locationText.includes(area));
+}
+
+function getDaysUntilAuction(auctionDate: string | null): number | null {
+    if (!auctionDate) return null;
+
+    // Use India-local calendar dates so the 30-day flag is not affected by UTC boundaries.
+    const indiaToday = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+
+    const todayUtc = Date.parse(`${indiaToday}T00:00:00Z`);
+    const auctionUtc = Date.parse(`${auctionDate}T00:00:00Z`);
+    if (!Number.isFinite(todayUtc) || !Number.isFinite(auctionUtc)) return null;
+
+    return Math.round((auctionUtc - todayUtc) / 86_400_000);
 }
 
 function parseRupees(raw: string): number | null {
@@ -120,31 +163,34 @@ async function enqueueBySelector(
 
 router.addHandler('START', async (context) => {
     const { request, log } = context;
-    log.info(`Inspecting start page: ${request.url}`);
+    log.info(`Starting Bangalore-only discovery from: ${request.url}`);
 
-    await enqueueBySelector(context, 'a[href*="/auction/"]', 'AUCTION', request.url);
-
-    // The homepage's "All cities" link opens /city/, which lists every city.
-    await enqueueBySelector(
-        context,
-        'a[href="/city/"], a[href^="/city/"]',
-        'CITY_INDEX',
-        request.url,
-        (url) => url.pathname === '/city/',
-    );
+    // The homepage's city-directory link is not reliably present in the
+    // server-rendered HTML. Seed the two known city pages explicitly so the
+    // crawl does not depend on a homepage CSS selector.
+    await context.enqueueLinks({
+        urls: [
+            'https://bankauctions.in/city/bangalore/',
+            'https://bankauctions.in/city/bengaluru/',
+        ],
+        label: 'LIST',
+    });
 });
 
 router.addHandler('CITY_INDEX', async (context) => {
     const { request, log } = context;
     log.info(`Discovering city pages: ${request.url}`);
 
+    // BankAuctions.in exposes separate /city/bangalore/ and
+    // /city/bengaluru/ directories. Include both spellings, and no other city.
+    const bangaloreCityPaths = new Set(['/city/bangalore/', '/city/bengaluru/']);
     await enqueueBySelector(
         context,
         'a[href*="/city/"]',
         'LIST',
         request.url,
-        (url) => /^\/city\/[^/]+\/$/.test(url.pathname),
-        );
+        (url) => bangaloreCityPaths.has(url.pathname),
+    );
 });
 
 router.addHandler('LIST', async (context) => {
@@ -219,11 +265,17 @@ router.addHandler('AUCTION', async (context) => {
     }
 
     const sourcePage = typeof request.userData.sourcePage === 'string' ? request.userData.sourcePage : request.url;
+    const daysUntilAuction = getDaysUntilAuction(auctionStart.date);
+    const nearElectronicCity = isNearElectronicCity(city, propertyDetails);
+
     const row = {
         listingId,
         institution: institution || null,
         propertyDetails: propertyDetails || null,
         city: city || null,
+        nearElectronicCity,
+        auctionWithin30Days: daysUntilAuction !== null && daysUntilAuction >= 0 && daysUntilAuction <= 30,
+        auctionDaysRemaining: daysUntilAuction,
         reservePriceInr: parseRupees(reservePriceText),
         reservePriceText: reservePriceText || null,
         auctionDate: auctionStart.date,
