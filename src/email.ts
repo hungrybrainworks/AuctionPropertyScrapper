@@ -137,3 +137,25 @@ export async function completeInitialAlertBaseline(): Promise<void> {
     await store.setValue(BASELINE_KEY, true);
     log.info('Initial auction alert baseline completed. Future matching listings can trigger Gmail alerts.');
 }
+
+
+/**
+ * Validates Gmail SMTP connectivity and authentication without sending an email.
+ * Intended for a one-off Actor diagnostic run with verifyGmail=true.
+ */
+export async function verifyGmailConfiguration(): Promise<void> {
+    const user = process.env.GMAIL_USER;
+    const to = process.env.ALERT_EMAIL_TO || user;
+    const transport = getTransport();
+
+    if (!user || !to || !transport) {
+        throw new Error('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD; ALERT_EMAIL_TO is optional.');
+    }
+
+    try {
+        await transport.verify();
+        log.info(`Gmail SMTP authentication verified successfully for ${user}; no email was sent.`);
+    } finally {
+        transport.close();
+    }
+}
