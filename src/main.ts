@@ -1,6 +1,7 @@
 import { Actor } from 'apify';
 import { CheerioCrawler, log } from 'crawlee';
-import { router, setMaxListings } from './routes.js';
+import { getCrawlHealth, router, setMaxListings } from './routes.js';
+import { completeInitialAlertBaseline, verifyGmailConfiguration } from './email.js';
 
 interface StartUrlInput {
     url: string;
@@ -10,6 +11,7 @@ interface ActorInput {
     startUrls?: Array<string | StartUrlInput>;
     maxListings?: number;
     maxRequestsPerCrawl?: number;
+    verifyGmail?: boolean;
 }
 
 function normalizeStartUrls(input: ActorInput['startUrls']): string[] {
@@ -34,9 +36,17 @@ async function main(): Promise<void> {
     await Actor.init();
 
     const input = (await Actor.getInput<ActorInput>()) ?? {};
+
+    if (input.verifyGmail === true) {
+        await verifyGmailConfiguration();
+        await Actor.exit();
+        return;
+    }
+
     const startUrls = normalizeStartUrls(input.startUrls);
-    const maxListings = Math.max(0, Number(input.maxListings ?? 10));
-    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 10));
+    const maxListings = Math.max(0, Number(input.maxListings ?? 20));
+    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 20));
+    const isFullScan = maxListings === 0 && maxRequestsPerCrawl === 0;
 
     setMaxListings(maxListings);
 
@@ -44,6 +54,7 @@ async function main(): Promise<void> {
         startUrls,
         maxListings: maxListings || 'unlimited',
         maxRequestsPerCrawl: maxRequestsPerCrawl || 'unlimited',
+        isFullScan,
     });
 
     const crawler = new CheerioCrawler({
@@ -61,6 +72,20 @@ async function main(): Promise<void> {
     });
 
     await crawler.run(startUrls.map((url) => ({ url, label: 'START' })));
+
+    // A limited diagnostic run must not declare the initial baseline complete.
+    // Only a successful unrestricted crawl can enable future "new listing" emails.
+    const health = getCrawlHealth();
+    log.info('Crawl summary', health);
+
+    if (isFullScan && health.listPagesVisited > 0) {
+        await completeInitialAlertBaseline();
+    } else if (isFullScan) {
+        log.warning('Full crawl did not successfully process a listing page; initial alert baseline remains open.');
+    } else {
+        log.info('Limited crawl completed; initial alert baseline remains open.');
+    }
+
     log.info('Crawl finished.');
     await Actor.exit();
 }

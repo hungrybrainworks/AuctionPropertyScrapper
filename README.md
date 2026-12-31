@@ -1,148 +1,172 @@
-# BankAuctions.in Live Auction Scraper
+# BankAuctions.in Auction Scraper
 
-An Apify Actor built with **TypeScript, Crawlee's CheerioCrawler, and Apify SDK**. It discovers auction detail pages from the BankAuctions.in homepage and the site's city directory, then saves one normalized dataset row per unique listing ID.
+A small, part-time side project that explores automated discovery of bank-auction property listings in Bengaluru using Apify, TypeScript, and Crawlee.
 
-## What it collects
+The goal is to build a useful personal research dataset and eventually add reliable notifications and Excel reporting. This is an experimental scraper, not a verified property-data service. Always confirm auction details with the bank and the official sale notice.
 
-- Listing ID
-- Institution
-- Property details
-- City
-- Reserve price (numeric INR and original text)
-- Auction date (ISO date and original text)
-- Application last date (ISO date/time and original text)
-- Auction end date/time (when present)
-- Listing URL
-- Source page and scrape timestamp
+## Current scope
 
-The Actor deduplicates by listing ID and skips auctions whose end date is already in the past. If an end date is unavailable, it falls back to the auction start date; records without a parseable date are retained for review.
+- Starts from the BankAuctions.in homepage.
+- Explicitly seeds the Bangalore and Bengaluru city directories.
+- Follows auction detail links and common pagination links on the same site.
+- Keeps valid Bangalore/Bengaluru listings across property types; Electronic City is a classification, not a dataset filter.
+- Skips listings whose auction end date has passed. If an end date is unavailable, it falls back to the end of the auction start date. Listings with dates that cannot be parsed are retained for review.
+- Extracts and normalizes listing information, then stores one row per listing ID within a single Actor run.
 
-## Crawl scope
+### Location classification
 
-1. Starts from the homepage by default.
-2. Seeds the two known city listing URLs directly: `/city/bangalore/` and `/city/bengaluru/`. This avoids relying on a homepage city-directory link that may not appear in the server-rendered HTML.
-3. Visits those two city listing pages and follows their auction links and common pagination links.
-5. Visits auction detail pages discovered from those Bengaluru/Bangalore listings and extracts labeled fields.
-6. Does not enqueue homepage auction links, because those can lead to listings from any city.
-7. Restricts requests to `bankauctions.in` and `www.bankauctions.in`.
+`nearElectronicCity` is true when the city/property text contains one of these areas:
 
-The Actor intentionally does not crawl other city directories or bank directory pages.
+- Electronic City (including Phase 1 and Phase 2)
+- Doddathoguru
+- Neeladri Nagar
+- Hosa Road
+- Singasandra
+- Bommasandra
+- Hebbagodi
+- Huskur
+- Chandapura
+- Attibele
 
-## Architecture
+`auctionWithin30Days` is true when the parsed auction start date is between today and 30 days ahead, inclusive, using the Asia/Kolkata calendar. `auctionDaysRemaining` records the day difference. These flags do not filter out other Bengaluru listings.
 
-The Actor is a small, single-process crawling pipeline. Apify provides the Actor lifecycle and dataset; Crawlee manages the request queue, retries, rate limits, and HTML fetching; the Cheerio router decides what each page means and extracts auction records.
+## Current dataset fields
 
-```mermaid
-flowchart TD
-    A["Apify Actor starts"] --> B["Read Actor input"]
-    B --> C["Normalize start URLs and crawl limits"]
-    C --> D["Read HTTP(S)_PROXY environment variables"]
-    D --> E["Create CheerioCrawler"]
-    E --> F["Request queue + concurrency/rate/retry controls"]
+Each saved row can include:
 
-    F --> G["START: homepage"]
-    G --> J["Seed Bangalore + Bengaluru city URLs"]
-    J --> K["LIST: Bangalore/Bengaluru listing pages"]
-    K --> L["Pagination links"]
-    K --> M["Auction detail links"]
-    L --> K
-    H --> N["AUCTION: detail page"]
-    M --> N
-
-    N --> O["Parse labels, dates, price, location"]
-    O --> P{"Listing ID present and not duplicate?"}
-    P -- No --> Q["Skip record"]
-    P -- Yes --> R{"Auction still current?"}
-    R -- No --> Q
-    R -- Yes --> S["Add derived flags"]
-    S --> T["Apify Dataset: one row per listing"]
-```
-
-### Component responsibilities
-
-| Component | Responsibility |
+| Field | Meaning |
 |---|---|
-| `src/main.ts` | Initializes the Apify Actor, reads input, configures the optional proxy and creates/runs the crawler. |
-| `src/routes.ts` | Contains the page handlers, link discovery, parsing, live-auction checks, deduplication and dataset writes. |
-| `CheerioCrawler` | Fetches HTML pages and manages the crawl queue, concurrency, request rate and retries. |
-| `Cheerio` | Reads server-rendered HTML using CSS selectors; it does not run browser JavaScript. |
-| `Apify Dataset` | Stores the normalized output rows for export or later integrations. |
+| `listingId` | Source listing identifier |
+| `institution` | Bank/financial institution |
+| `propertyDetails` | Property description |
+| `city` | City/location text from the listing |
+| `nearElectronicCity` | Derived locality flag |
+| `auctionWithin30Days` | Derived 30-day date flag |
+| `auctionDaysRemaining` | Days until auction start |
+| `reservePriceInr` | Parsed reserve price in INR, when available |
+| `reservePriceText` | Original reserve-price text |
+| `auctionDate` / `auctionDateRaw` | Normalized and original auction start date |
+| `applicationLastDate` / `applicationLastDateRaw` | Normalized and original application deadline |
+| `auctionEndDateTime` | Parsed auction end date/time, when available |
+| `listingUrl` | Auction detail page |
+| `sourcePage` | City/list page from which the detail page was discovered |
+| `scrapedAt` | Collection timestamp |
+| `isLive` | Whether the listing passed the current expiry checks |
+| `liveStatusVerified` | Whether a usable auction date/end date was parsed |
 
-### How one listing travels through the system
+Some source fields may be null or incomplete. The scraper does not independently verify legal status, title, possession, encumbrances, or whether a bank has withdrawn or amended a sale.
 
-1. The Actor starts from the configured URL (normally the homepage).
-2. The `START` handler directly queues `/city/bangalore/` and `/city/bengaluru/`, rather than depending on homepage links.
-3. Each `LIST` handler queues auction detail pages and pagination pages from those two city directories. Other city pages are not enqueued.
-5. The `AUCTION` handler extracts labeled fields, parses Indian date formats and reserve prices, and checks whether the auction has expired.
-6. A listing ID is used as the in-memory deduplication key. Valid records get the Electronic City proximity and next-30-days flags, then are written to the Apify Dataset.
+## Input and run limits
 
-### Important boundaries and current limitations
+The Actor input schema currently exposes these defaults:
 
-- This `apify-ready` branch does not configure or read a local HTTP(S) proxy. It lets the Apify Actor use its runtime network environment. If the target website requires a proxy from Apify's cloud environment, configure that separately using Apify-supported proxy settings; never reuse a local `127.0.0.1` proxy address in the cloud.
-- The current discovery path is homepage → city directory → Bangalore/Bengaluru city pages → auction detail pages. Other city directories and bank directory pages are not crawled.
-- Deduplication uses an in-memory set, so it applies within one Actor run; it is not a persistent cross-run database.
-- The Electronic City proximity and 30-day fields are classification flags, not crawl filters. The crawl scope itself is limited to the site's Bangalore/Bengaluru city directories, and it retains all property types found there.
-- The current live check uses the auction end date where available, otherwise the auction start date. Missing/unparseable dates are retained but marked as not fully verified.
-- This is a Cheerio-based HTTP crawler, not a full browser. Pages whose listing links or data are only created by client-side JavaScript may require another discovery strategy.
-
-## Input
-
-| Field | Default | Description |
+| Input | Actor input default | Behavior |
 |---|---:|---|
-| `startUrls` | `https://bankauctions.in/` | Starting URL list |
-| `maxListings` | `10` | Maximum unique rows; `0` means unlimited |
-| `maxRequestsPerCrawl` | `10` | Maximum pages fetched; `0` means unlimited |
+| `startUrls` | BankAuctions.in homepage | Starting page; only BankAuctions.in URLs are accepted |
+| `maxListings` | `20` | Maximum unique auction rows saved in this run; `0` means unlimited |
+| `maxRequestsPerCrawl` | `0` | Maximum pages fetched; `0` means unlimited |
+| `verifyGmail` | `false` | When true, performs SMTP verification only and exits |
 
-## Test run
+Note: the TypeScript fallback for `maxRequestsPerCrawl` is 20 when the input property is omitted, but the published Actor input schema currently supplies a default of 0. Therefore, a normal run launched with the schema defaults is capped at 20 saved listings but does **not** have a 20-request cap. Set `maxRequestsPerCrawl` to `20` explicitly for a bounded diagnostic run.
 
-Use this small test input first. The Actor will now discover only listings linked from the Bangalore and Bengaluru city pages:
-
-```json
-{
-  "startUrls": [{ "url": "https://bankauctions.in/" }],
-  "maxListings": 5,
-  "maxRequestsPerCrawl": 10
-}
-```
-
-Check that each saved item has a listing ID and listing URL, reserve price is numeric, dates are parsed when present, and listing IDs are unique.
-
-## Full crawl
-
-After validating the test dataset, use:
+Example bounded diagnostic input:
 
 ```json
 {
   "startUrls": [{ "url": "https://bankauctions.in/" }],
-  "maxListings": 0,
-  "maxRequestsPerCrawl": 0
+  "maxListings": 20,
+  "maxRequestsPerCrawl": 20,
+  "verifyGmail": false
 }
 ```
 
-A full crawl can visit the Bangalore and Bengaluru listing pages and their auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
+For an unrestricted crawl, set both numeric limits to `0`. Avoid unrestricted runs while developing or troubleshooting; inspect the request count and crawl duration first.
+
+## Where data is stored today
+
+The crawler currently calls `Actor.pushData(row)`. This writes records to the **default Dataset belonging to that individual Actor run**.
+
+- Open the Actor in Apify Console and select a run to inspect that run's Dataset.
+- Each new run gets its own default Dataset.
+- Listing IDs are deduplicated in memory within one run only.
+- There is no persistent, consolidated master Dataset yet. The same listing can therefore appear again in a later run.
+- The named Key-Value Store described below stores alert state; it is not the auction-record database.
+
+Apify Dataset browser: https://console.apify.com/storage?tab=datasets
+
+## Gmail alerts: current behavior
+
+Alerts are intended for listings satisfying both conditions:
+
+1. `nearElectronicCity === true`
+2. `auctionWithin30Days === true`
+
+Configure these Apify Actor environment variables/secrets:
+
+- `GMAIL_USER`: Gmail sender account.
+- `GMAIL_APP_PASSWORD`: Google App Password, not the normal Gmail password.
+- `ALERT_EMAIL_TO`: optional recipient; defaults to `GMAIL_USER`.
+
+Never commit credentials to GitHub or put them in Actor input. Use Google's 2-Step Verification and an App Password where supported.
+
+### SMTP diagnostic
+
+Run with `verifyGmail: true` to check SMTP connectivity/authentication without crawling listings or sending an email. A successful Actor run alone is not proof that SMTP authentication succeeded; inspect the run log for the explicit verification-success message.
+
+### Baseline and duplicate suppression
+
+Alert state is stored in the named Apify Key-Value Store `bank-auction-alerts`.
+
+- Before the initial baseline is complete, matching listings are recorded as baseline entries and no email is sent.
+- The baseline is marked complete only after an unrestricted crawl has successfully processed at least one listing page.
+- After baseline completion, a previously unseen matching listing can trigger an email.
+- A listing is marked as sent only after the SMTP send operation succeeds, allowing a later retry if sending fails.
+
+Important limitations:
+
+- The baseline is not currently backed by a persistent/resumable crawl queue. A later run starts discovery again from the configured start URLs.
+- Limited runs do not complete the baseline.
+- Gmail delivery and the baseline workflow still need an end-to-end test using the configured Apify secrets and a genuinely new matching listing.
 
 ## Development
+
+Requirements: Node.js 20 or later.
 
 ```bash
 npm install
 npm run build
+npm test
 ```
 
-Run locally with Apify CLI after configuring a local Actor input:
+The GitHub Actions workflow is intended to run the TypeScript build and parser/locality tests for changes targeting `apify-ready`. Check the latest workflow result before treating a change as validated.
 
-```bash
-apify run
-```
+## Side-project roadmap
 
-Deploy only after reviewing the build and test results:
+The project is intentionally being developed incrementally alongside other commitments. Priorities are ordered to keep each step small and testable.
 
-```bash
-apify push
-```
+### Next
 
-## Limitations
+1. **Make the run limits consistent** — align the Actor input schema, code defaults, and README so the default run has both a 20-listing and 20-request cap.
+2. **Create a persistent master dataset** — store records in a named Dataset shared across runs, and use listing ID based persistence to avoid cross-run duplicates.
+3. **Make the initial baseline resumable** — persist discovery progress using an Apify Request Queue so a capped run can continue on a later run. Only enable new-listing alerts after the baseline has genuinely finished.
+4. **Add Excel export** — generate an `.xlsx` workbook from the master dataset with:
+   - All Bengaluru auction listings
+   - Electronic City area shortlist
+   - Auctions within the next 30 days
+   - Summary counts and useful filters
+5. **Verify Gmail end to end** — test SMTP authentication, baseline suppression, a new matching alert, and retry behavior without exposing credentials.
 
-- The Actor relies on the site's current server-rendered HTML and labeled detail-page fields.
-- City pages may contain historical entries; expired auctions are filtered using auction end date when available.
-- Missing or changed labels can cause fields to be null. Inspect the dataset and logs after test runs.
-- A listing on this portal is a discovery lead, not proof of title, possession, legal status, or investment suitability.
+### Later / optional
+
+- Add an Apify Schedule for a low-frequency daily run after reliability is established.
+- Add Google Sheets integration if it provides more value than downloading the Excel workbook.
+- Improve monitoring for crawl failures, changed site markup, missing fields, and duplicate listings.
+- Consider adding other auction portals only after the BankAuctions.in flow is stable.
+
+## Known limitations and responsible use
+
+- The source website can change its HTML, pagination, labels, or access behavior; extraction completeness is not guaranteed.
+- Cheerio parses server-rendered HTML. Pages that require client-side JavaScript may need a different approach.
+- The current dataset is per-run, not a persistent master collection.
+- The current crawler has no cross-run record deduplication or resumable baseline queue.
+- Parsed auction information is a research lead only. Verify reserve price, dates, eligibility, deposits, property identity, legal documents, and sale status from the official bank notice before taking action.

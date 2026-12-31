@@ -7,28 +7,39 @@
     "startUrls": {
       "title": "Start URLs",
       "type": "array",
-      "description": "Starting pages. The homepage discovers the complete city index and live auction links.",
+      "description": "Starting pages. Scans the Bangalore and Bengaluru city listing pages and follows their pagination to discover auction listings.",
       "editor": "requestListSources",
       "default": [
-        { "url": "https://bankauctions.in/" }
+        {
+          "url": "https://bankauctions.in/"
+        }
       ]
     },
     "maxListings": {
       "title": "Maximum listings",
       "type": "integer",
-      "description": "Maximum unique auction rows to save. Set to 0 for no listing cap. Use 5 for a small test.",
+      "description": "Maximum unique auction rows to save. Set to 0 to scan every discovered unique listing.",
       "editor": "number",
-      "default": 10,
+      "default": 20,
       "minimum": 0
     },
     "maxRequestsPerCrawl": {
       "title": "Maximum requests per crawl",
       "type": "integer",
-      "description": "Safety limit for pages fetched. Set to 0 for no request cap. Use 10 for a small test.",
+      "description": "Safety limit for pages fetched. Set to 0 to crawl all discovered listing and pagination pages.",
       "editor": "number",
-      "default": 10,
+      "default": 0,
       "minimum": 0
+    },
+    "verifyGmail": {
+      "title": "Verify Gmail SMTP",
+      "type": "boolean",
+      "description": "Verify Gmail SMTP credentials and connectivity without sending an email or crawling listings. Use only for a diagnostic run.",
+      "editor": "checkbox",
+      "default": false
     }
   },
-  "required": ["startUrls"]
+  "required": [
+    "startUrls"
+  ]
 }

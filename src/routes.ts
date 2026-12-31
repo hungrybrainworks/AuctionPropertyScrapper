@@ -2,13 +2,16 @@ import { Actor } from 'apify';
 import { createCheerioRouter } from '@crawlee/cheerio';
 import { log } from 'crawlee';
 import type { CheerioCrawlingContext } from '@crawlee/cheerio';
+import { notifyForNewAuction } from './email.js';
 
 const ALLOWED_HOSTS = new Set(['bankauctions.in', 'www.bankauctions.in']);
 const BASE_URL = 'https://bankauctions.in/';
 const router = createCheerioRouter<CheerioCrawlingContext>();
 
-let maxListings = 10;
+let maxListings = 0;
 let savedCount = 0;
+let listPagesVisited = 0;
+let auctionPagesVisited = 0;
 const seenListingIds = new Set<string>();
 
 export function setMaxListings(value: number): void {
@@ -33,7 +36,7 @@ function isAllowedUrl(rawUrl: string, baseUrl: string): boolean {
     }
 }
 
-function parseIndianDate(raw: string): { date: string | null; dateTime: string | null; epoch: number | null } {
+export function parseIndianDate(raw: string): { date: string | null; dateTime: string | null; epoch: number | null } {
     const match = raw.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?/i);
     if (!match) return { date: null, dateTime: null, epoch: null };
 
@@ -77,7 +80,7 @@ const ELECTRONIC_CITY_AREAS = [
     'attibele',
 ];
 
-function isNearElectronicCity(city: string, propertyDetails: string): boolean {
+export function isNearElectronicCity(city: string, propertyDetails: string): boolean {
     const locationText = cleanText(`${city} ${propertyDetails}`).toLowerCase();
     return ELECTRONIC_CITY_AREAS.some((area) => locationText.includes(area));
 }
@@ -100,11 +103,29 @@ function getDaysUntilAuction(auctionDate: string | null): number | null {
     return Math.round((auctionUtc - todayUtc) / 86_400_000);
 }
 
-function parseRupees(raw: string): number | null {
-    const digits = raw.replace(/[^0-9.]/g, '');
-    if (!digits) return null;
-    const value = Number(digits);
-    return Number.isFinite(value) ? value : null;
+export function parseRupees(raw: string): number | null {
+    const match = raw.match(/([0-9][0-9,]*(?:\.[0-9]+)?)/);
+    if (!match) return null;
+
+    const amount = Number(match[1].replace(/,/g, ''));
+    if (!Number.isFinite(amount)) return null;
+
+    const normalized = raw.toLowerCase();
+    const multiplier = /\b(crore|crores|cr)\b/.test(normalized)
+        ? 10_000_000
+        : /\b(lakh|lakhs|lac|lacs)\b/.test(normalized)
+            ? 100_000
+            : 1;
+
+    return Math.round(amount * multiplier);
+}
+
+export function getCrawlHealth(): {
+    listPagesVisited: number;
+    auctionPagesVisited: number;
+    savedCount: number;
+} {
+    return { listPagesVisited, auctionPagesVisited, savedCount };
 }
 
 function getLabelValues($: CheerioCrawlingContext['$']): Map<string, string> {
@@ -195,6 +216,7 @@ router.addHandler('CITY_INDEX', async (context) => {
 
 router.addHandler('LIST', async (context) => {
     const { request, log } = context;
+    listPagesVisited += 1;
     if (maxListings > 0 && savedCount >= maxListings) return;
 
     log.info(`Discovering auction links: ${request.url}`);
@@ -218,6 +240,7 @@ router.addHandler('AUCTION', async (context) => {
         return;
     }
 
+    auctionPagesVisited += 1;
     const values = getLabelValues($);
     const pageText = cleanText($('body').text());
     const title = cleanText($('h1').first().text());
@@ -293,6 +316,7 @@ router.addHandler('AUCTION', async (context) => {
     seenListingIds.add(listingId);
     savedCount += 1;
     await Actor.pushData(row);
+    await notifyForNewAuction(row);
     log.info(`Saved auction ${listingId} (${savedCount}${maxListings > 0 ? `/${maxListings}` : ''}).`);
 });
 
