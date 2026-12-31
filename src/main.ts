@@ -1,6 +1,7 @@
 import { Actor } from 'apify';
 import { CheerioCrawler, log } from 'crawlee';
 import { router, setMaxListings } from './routes.js';
+import { completeInitialAlertBaseline } from './email.js';
 
 interface StartUrlInput {
     url: string;
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     });
 
     await crawler.run(startUrls.map((url) => ({ url, label: 'START' })));
+    await completeInitialAlertBaseline();
     log.info('Crawl finished.');
     await Actor.exit();
 }
