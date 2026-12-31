@@ -121,6 +121,24 @@ After validating the test dataset, use:
 
 A full crawl can visit the Bangalore and Bengaluru listing pages and their auction detail pages. Monitor runtime and Apify usage, and use reasonable request rates. The site structure and robots/terms may change; revalidate selectors periodically.
 
+
+## Gmail alerts for new matching auctions
+
+The Actor can send an instant Gmail notification when it discovers a new unique listing that matches both conditions:
+- The property is classified as near Electronic City or its surrounding areas.
+- The auction date is within the next 30 days.
+
+Email delivery uses Gmail SMTP through Nodemailer. Configure these as **Apify Actor environment variables/secrets**, not in GitHub or Actor input:
+- `GMAIL_USER`: Gmail sender address.
+- `GMAIL_APP_PASSWORD`: a Google App Password for that Gmail account (not the normal Gmail login password).
+- `ALERT_EMAIL_TO`: destination email address; optional, defaults to `GMAIL_USER`.
+
+To create a Gmail App Password, enable 2-Step Verification on the Google account and generate an App Password in Google Account security settings. Keep it private and never commit it to the repository.
+
+The Actor uses the named Apify Key-Value Store `BANK_AUCTION_ALERTS` to persist listing IDs across runs. The first completed scan establishes a baseline and does not email every existing matching listing. Later runs send one email per newly discovered matching listing. A listing is marked as notified only after Gmail accepts the message. This notification history is separate from each run's Apify Dataset.
+
+If Gmail credentials are missing, crawling and Dataset storage still work; the Actor logs a warning when a new matching listing is found. Configure the secrets before expecting email delivery.
+
 ## Development
 
 ```bash
