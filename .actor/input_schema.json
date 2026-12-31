@@ -10,7 +10,9 @@
       "description": "Starting pages. Scans the Bangalore and Bengaluru city listing pages and follows their pagination to discover auction listings.",
       "editor": "requestListSources",
       "default": [
-        { "url": "https://bankauctions.in/" }
+        {
+          "url": "https://bankauctions.in/"
+        }
       ]
     },
     "maxListings": {
@@ -28,7 +30,16 @@
       "editor": "number",
       "default": 0,
       "minimum": 0
+    },
+    "verifyGmail": {
+      "title": "Verify Gmail SMTP",
+      "type": "boolean",
+      "description": "Verify Gmail SMTP credentials and connectivity without sending an email or crawling listings. Use only for a diagnostic run.",
+      "editor": "checkbox",
+      "default": false
     }
   },
-  "required": ["startUrls"]
+  "required": [
+    "startUrls"
+  ]
 }
