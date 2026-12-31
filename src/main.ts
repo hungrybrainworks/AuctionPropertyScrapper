@@ -38,6 +38,7 @@ async function main(): Promise<void> {
     const startUrls = normalizeStartUrls(input.startUrls);
     const maxListings = Math.max(0, Number(input.maxListings ?? 0));
     const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 0));
+    const isFullScan = maxListings === 0 && maxRequestsPerCrawl === 0;
 
     setMaxListings(maxListings);
 
@@ -45,6 +46,7 @@ async function main(): Promise<void> {
         startUrls,
         maxListings: maxListings || 'unlimited',
         maxRequestsPerCrawl: maxRequestsPerCrawl || 'unlimited',
+        isFullScan,
     });
 
     const crawler = new CheerioCrawler({
@@ -62,7 +64,15 @@ async function main(): Promise<void> {
     });
 
     await crawler.run(startUrls.map((url) => ({ url, label: 'START' })));
-    await completeInitialAlertBaseline();
+
+    // A limited diagnostic run must not declare the initial baseline complete.
+    // Only a successful unrestricted crawl can enable future "new listing" emails.
+    if (isFullScan) {
+        await completeInitialAlertBaseline();
+    } else {
+        log.info('Limited crawl completed; initial alert baseline remains open.');
+    }
+
     log.info('Crawl finished.');
     await Actor.exit();
 }
