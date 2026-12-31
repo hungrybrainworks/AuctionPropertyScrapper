@@ -40,6 +40,8 @@ A full crawl uses both limits as `0` (the default). Do not use a limited run to 
 
 ## Gmail alerts
 
+For a safe SMTP connectivity/authentication check without sending an email or crawling listings, run the Actor with `verifyGmail: true`. This validates the configured Gmail credentials before enabling live alerts.
+
 The Actor sends an email when it discovers a listing that satisfies **both** conditions:
 1. `nearElectronicCity === true`
 2. `auctionWithin30Days === true`
@@ -84,9 +86,10 @@ The GitHub Actions workflow runs the compile and parser/locality unit tests on p
 1. Confirm the GitHub Actions CI workflow passes.
 2. Build the `apify-ready` branch in Apify and confirm the build uses the latest commit.
 3. Configure the three Gmail environment variables in Apify (never in source control).
-4. Run a limited diagnostic crawl and inspect dataset fields and crawler logs.
-5. Run one unrestricted crawl to establish the initial alert baseline.
-6. Run another unrestricted crawl to verify repeat-run behavior and email duplicate suppression.
-7. Create an Apify Schedule for the Actor using unrestricted input and a suitable cadence. Monitor the first scheduled runs, failed requests, dataset quality, and Gmail delivery.
+4. Run once with `verifyGmail: true` to validate SMTP authentication without sending a message.
+5. Run a limited diagnostic crawl and inspect dataset fields and crawler logs.
+6. Run one unrestricted crawl to establish the initial alert baseline.
+7. Run another unrestricted crawl to verify repeat-run behavior and email duplicate suppression.
+8. Create an Apify Schedule for the Actor using unrestricted input and a suitable cadence. Monitor the first scheduled runs, failed requests, dataset quality, and Gmail delivery.
 
 The Actor is not considered fully operational until the first full baseline run, a subsequent alert-delivery test, and scheduled execution have all been verified.
