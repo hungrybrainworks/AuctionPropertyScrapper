@@ -1,7 +1,7 @@
 import { Actor } from 'apify';
 import { CheerioCrawler, log } from 'crawlee';
 import { getCrawlHealth, router, setMaxListings } from './routes.js';
-import { completeInitialAlertBaseline } from './email.js';
+import { completeInitialAlertBaseline, verifyGmailConfiguration } from './email.js';
 
 interface StartUrlInput {
     url: string;
@@ -11,6 +11,7 @@ interface ActorInput {
     startUrls?: Array<string | StartUrlInput>;
     maxListings?: number;
     maxRequestsPerCrawl?: number;
+    verifyGmail?: boolean;
 }
 
 function normalizeStartUrls(input: ActorInput['startUrls']): string[] {
@@ -35,6 +36,13 @@ async function main(): Promise<void> {
     await Actor.init();
 
     const input = (await Actor.getInput<ActorInput>()) ?? {};
+
+    if (input.verifyGmail === true) {
+        await verifyGmailConfiguration();
+        await Actor.exit();
+        return;
+    }
+
     const startUrls = normalizeStartUrls(input.startUrls);
     const maxListings = Math.max(0, Number(input.maxListings ?? 0));
     const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 0));
