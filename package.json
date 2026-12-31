@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/main.js",
-    "start:dev": "tsx src/main.ts"
+    "start:dev": "tsx src/main.ts",
+    "test": "npm run build && node --test dist/routes.test.js"
   },
   "dependencies": {
     "@crawlee/cheerio": "^3.14.0",
