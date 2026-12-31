@@ -2,6 +2,7 @@ import { Actor } from 'apify';
 import { createCheerioRouter } from '@crawlee/cheerio';
 import { log } from 'crawlee';
 import type { CheerioCrawlingContext } from '@crawlee/cheerio';
+import { notifyForNewAuction } from './email.js';
 
 const ALLOWED_HOSTS = new Set(['bankauctions.in', 'www.bankauctions.in']);
 const BASE_URL = 'https://bankauctions.in/';
@@ -293,6 +294,7 @@ router.addHandler('AUCTION', async (context) => {
     seenListingIds.add(listingId);
     savedCount += 1;
     await Actor.pushData(row);
+    await notifyForNewAuction(row);
     log.info(`Saved auction ${listingId} (${savedCount}${maxListings > 0 ? `/${maxListings}` : ''}).`);
 });
 
