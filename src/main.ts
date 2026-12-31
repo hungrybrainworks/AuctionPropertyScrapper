@@ -1,6 +1,6 @@
 import { Actor } from 'apify';
 import { CheerioCrawler, log } from 'crawlee';
-import { router, setMaxListings } from './routes.js';
+import { getCrawlHealth, router, setMaxListings } from './routes.js';
 import { completeInitialAlertBaseline } from './email.js';
 
 interface StartUrlInput {
@@ -67,8 +67,13 @@ async function main(): Promise<void> {
 
     // A limited diagnostic run must not declare the initial baseline complete.
     // Only a successful unrestricted crawl can enable future "new listing" emails.
-    if (isFullScan) {
+    const health = getCrawlHealth();
+    log.info('Crawl summary', health);
+
+    if (isFullScan && health.listPagesVisited > 0) {
         await completeInitialAlertBaseline();
+    } else if (isFullScan) {
+        log.warning('Full crawl did not successfully process a listing page; initial alert baseline remains open.');
     } else {
         log.info('Limited crawl completed; initial alert baseline remains open.');
     }
