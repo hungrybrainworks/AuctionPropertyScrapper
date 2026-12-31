@@ -44,8 +44,8 @@ async function main(): Promise<void> {
     }
 
     const startUrls = normalizeStartUrls(input.startUrls);
-    const maxListings = Math.max(0, Number(input.maxListings ?? 0));
-    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 0));
+    const maxListings = Math.max(0, Number(input.maxListings ?? 20));
+    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 20));
     const isFullScan = maxListings === 0 && maxRequestsPerCrawl === 0;
 
     setMaxListings(maxListings);
