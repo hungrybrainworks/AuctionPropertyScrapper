@@ -35,8 +35,8 @@ async function main(): Promise<void> {
 
     const input = (await Actor.getInput<ActorInput>()) ?? {};
     const startUrls = normalizeStartUrls(input.startUrls);
-    const maxListings = Math.max(0, Number(input.maxListings ?? 10));
-    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 10));
+    const maxListings = Math.max(0, Number(input.maxListings ?? 0));
+    const maxRequestsPerCrawl = Math.max(0, Number(input.maxRequestsPerCrawl ?? 0));
 
     setMaxListings(maxListings);
 
