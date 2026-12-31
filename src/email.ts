@@ -15,7 +15,8 @@ export interface AuctionAlertRecord {
     auctionWithin30Days: boolean;
 }
 
-const STORE_NAME = 'BANK_AUCTION_ALERTS';
+// Apify store names must be lowercase and may use hyphens.
+const STORE_NAME = 'bank-auction-alerts';
 const BASELINE_KEY = 'INITIAL_BASELINE_COMPLETE';
 
 function escapeHtml(value: string): string {
@@ -91,7 +92,7 @@ export async function notifyForNewAuction(row: AuctionAlertRecord): Promise<void
         `Auction date: ${row.auctionDate || 'Not specified'}`,
         `Application deadline: ${row.applicationLastDate || 'Not specified'}`,
         `Listing: ${row.listingUrl}`,
-    ].join('\n');
+    ].join('\\n');
 
     const html = `
         <h2>New matching Bangalore property auction</h2>
