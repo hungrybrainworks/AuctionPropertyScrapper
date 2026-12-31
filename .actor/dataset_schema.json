@@ -2,22 +2,82 @@
   "$schema": "https://apify.com/schemas/v1/dataset.ide.json",
   "actorSpecification": 1,
   "fields": {
-    "listingId": { "title": "Listing ID", "type": "string" },
-    "institution": { "title": "Institution", "type": "string" },
-    "propertyDetails": { "title": "Property details", "type": "string" },
-    "city": { "title": "City", "type": "string" },
-    "reservePriceInr": { "title": "Reserve price (INR)", "type": "number" },
-    "reservePriceText": { "title": "Reserve price (raw)", "type": "string" },
-    "auctionDate": { "title": "Auction date (ISO)", "type": "string" },
-    "auctionDateRaw": { "title": "Auction date (raw)", "type": "string" },
-    "applicationLastDate": { "title": "Application last date (ISO)", "type": "string" },
-    "applicationLastDateRaw": { "title": "Application last date (raw)", "type": "string" },
-    "auctionEndDateTime": { "title": "Auction end date/time", "type": "string" },
-    "listingUrl": { "title": "Listing URL", "type": "string" },
-    "sourcePage": { "title": "Source page", "type": "string" },
-    "scrapedAt": { "title": "Scraped at", "type": "string" },
-    "isLive": { "title": "Live auction", "type": "boolean" },
-    "liveStatusVerified": { "title": "Live status verified from auction dates", "type": "boolean" }
+    "listingId": {
+      "title": "Listing ID",
+      "type": "string"
+    },
+    "institution": {
+      "title": "Institution",
+      "type": "string"
+    },
+    "propertyDetails": {
+      "title": "Property details",
+      "type": "string"
+    },
+    "city": {
+      "title": "City",
+      "type": "string"
+    },
+    "reservePriceInr": {
+      "title": "Reserve price (INR)",
+      "type": "number"
+    },
+    "reservePriceText": {
+      "title": "Reserve price (raw)",
+      "type": "string"
+    },
+    "auctionDate": {
+      "title": "Auction date (ISO)",
+      "type": "string"
+    },
+    "auctionDateRaw": {
+      "title": "Auction date (raw)",
+      "type": "string"
+    },
+    "applicationLastDate": {
+      "title": "Application last date (ISO)",
+      "type": "string"
+    },
+    "applicationLastDateRaw": {
+      "title": "Application last date (raw)",
+      "type": "string"
+    },
+    "auctionEndDateTime": {
+      "title": "Auction end date/time",
+      "type": "string"
+    },
+    "listingUrl": {
+      "title": "Listing URL",
+      "type": "string"
+    },
+    "sourcePage": {
+      "title": "Source page",
+      "type": "string"
+    },
+    "scrapedAt": {
+      "title": "Scraped at",
+      "type": "string"
+    },
+    "isLive": {
+      "title": "Live auction",
+      "type": "boolean"
+    },
+    "liveStatusVerified": {
+      "title": "Live status verified from auction dates",
+      "type": "boolean"
+    },
+    "nearElectronicCity": {
+      "title": "Near Electronic City",
+      "type": "boolean"
+    },
+    "auctionWithin30Days": {
+      "title": "Auction within 30 days",
+      "type": "boolean"
+    },
+    "auctionDaysRemaining": {
+      "title": "Days until auction",
+      "type": "number"
+    }
   },
   "views": {
     "overview": {
@@ -37,14 +97,38 @@
       "display": {
         "component": "table",
         "properties": {
-          "listingId": { "label": "Listing ID", "format": "text" },
-          "institution": { "label": "Institution", "format": "text" },
-          "propertyDetails": { "label": "Property details", "format": "text" },
-          "city": { "label": "City", "format": "text" },
-          "reservePriceInr": { "label": "Reserve price (INR)", "format": "number" },
-          "auctionDate": { "label": "Auction date", "format": "text" },
-          "applicationLastDate": { "label": "Application last date", "format": "text" },
-          "listingUrl": { "label": "Listing URL", "format": "link" }
+          "listingId": {
+            "label": "Listing ID",
+            "format": "text"
+          },
+          "institution": {
+            "label": "Institution",
+            "format": "text"
+          },
+          "propertyDetails": {
+            "label": "Property details",
+            "format": "text"
+          },
+          "city": {
+            "label": "City",
+            "format": "text"
+          },
+          "reservePriceInr": {
+            "label": "Reserve price (INR)",
+            "format": "number"
+          },
+          "auctionDate": {
+            "label": "Auction date",
+            "format": "text"
+          },
+          "applicationLastDate": {
+            "label": "Application last date",
+            "format": "text"
+          },
+          "listingUrl": {
+            "label": "Listing URL",
+            "format": "link"
+          }
         }
       }
     }
