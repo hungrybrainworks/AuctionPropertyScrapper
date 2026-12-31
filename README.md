@@ -78,7 +78,7 @@ flowchart TD
 
 ### Important boundaries and current limitations
 
-- The local proxy is optional and is read from `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY` or `http_proxy`. A local `127.0.0.1` proxy only works on the machine where it runs; an Apify cloud Actor needs a cloud-reachable proxy configuration.
+- This `apify-ready` branch does not configure or read a local HTTP(S) proxy. It lets the Apify Actor use its runtime network environment. If the target website requires a proxy from Apify's cloud environment, configure that separately using Apify-supported proxy settings; never reuse a local `127.0.0.1` proxy address in the cloud.
 - The current discovery path is homepage → city directory → Bangalore/Bengaluru city pages → auction detail pages. Other city directories and bank directory pages are not crawled.
 - Deduplication uses an in-memory set, so it applies within one Actor run; it is not a persistent cross-run database.
 - The Electronic City proximity and 30-day fields are classification flags, not crawl filters. The crawl scope itself is limited to the site's Bangalore/Bengaluru city directories, and it retains all property types found there.
