@@ -80,7 +80,7 @@ export async function notifyForNewAuction(row: AuctionAlertRecord): Promise<void
     }
 
     const property = row.propertyDetails || 'Property details unavailable';
-    const safePropertyForSubject = property.replace(/[\\r\\n]+/g, ' ').slice(0, 100);
+    const safePropertyForSubject = property.replace(/[\r\n]+/g, ' ').slice(0, 100);
     const subject = `New Bangalore auction: ${safePropertyForSubject}`;
     const text = [
         'A new matching Bangalore property auction was discovered.',
@@ -93,7 +93,7 @@ export async function notifyForNewAuction(row: AuctionAlertRecord): Promise<void
         `Auction date: ${row.auctionDate || 'Not specified'}`,
         `Application deadline: ${row.applicationLastDate || 'Not specified'}`,
         `Listing: ${row.listingUrl}`,
-    ].join('\\n');
+    ].join('\n');
 
     const html = `
         <h2>New matching Bangalore property auction</h2>
