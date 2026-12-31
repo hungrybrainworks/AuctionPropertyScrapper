@@ -23,8 +23,8 @@ These flags classify results; they do not remove other Bangalore/Bengaluru listi
 | Field | Default | Description |
 |---|---:|---|
 | `startUrls` | BankAuctions.in homepage | Starting URL(s). Only BankAuctions.in hosts are accepted. |
-| `maxListings` | `0` | Maximum unique rows to save. `0` means unlimited. |
-| `maxRequestsPerCrawl` | `0` | Maximum pages to fetch. `0` means unlimited. |
+| `maxListings` | `20` | Maximum unique rows to save. `0` means unlimited. |
+| `maxRequestsPerCrawl` | `20` | Maximum pages to fetch. `0` means unlimited. |
 
 A diagnostic run can use:
 
@@ -36,7 +36,7 @@ A diagnostic run can use:
 }
 ```
 
-A full crawl uses both limits as `0` (the default). Do not use a limited run to initialize the email-alert baseline.
+The default run is limited to 20 saved listings and 20 requests. A full crawl uses both limits as `0`. Do not use a limited run to initialize the email-alert baseline.
 
 ## Gmail alerts
 
