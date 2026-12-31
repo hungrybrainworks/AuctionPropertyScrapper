@@ -104,16 +104,16 @@ function getDaysUntilAuction(auctionDate: string | null): number | null {
 }
 
 export function parseRupees(raw: string): number | null {
-    const match = raw.match(/([0-9][0-9,]*(?:\\.[0-9]+)?)/);
+    const match = raw.match(/([0-9][0-9,]*(?:\.[0-9]+)?)/);
     if (!match) return null;
 
     const amount = Number(match[1].replace(/,/g, ''));
     if (!Number.isFinite(amount)) return null;
 
     const normalized = raw.toLowerCase();
-    const multiplier = /\\b(crore|crores|cr)\\b/.test(normalized)
+    const multiplier = /\b(crore|crores|cr)\b/.test(normalized)
         ? 10_000_000
-        : /\\b(lakh|lakhs|lac|lacs)\\b/.test(normalized)
+        : /\b(lakh|lakhs|lac|lacs)\b/.test(normalized)
             ? 100_000
             : 1;
 
